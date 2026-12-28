@@ -1,0 +1,6 @@
+Vercel CLI 69.10.0
+  Inspect         https://vercel.com/amahlebilik-2656/become/GXdJ98JuBDYR2sQzZ3sXeodQY1U4
+  Production      https://become-cuop7jkrh-amahlebilik-2656.vercel.app
+▲ Aliased         https://become-peach.vercel.app
+
+

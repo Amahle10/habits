@@ -1,0 +1,52 @@
+import {today,addDays,dates,makeGoal,validateGoal,totals,protectionKeys,protectionStates,dayDiff} from './model.js';
+import {esc,icon,button,field,area,select,modal,closeModal,toast} from './ui.js';
+export const routineId='financial-foundations';
+const fullWeek=[0,1,2,3,4,5,6];
+export const money=value=>new Intl.NumberFormat('en-ZA',{style:'currency',currency:'ZAR',maximumFractionDigits:2}).format(value);
+export function buildRoutine({start,end,savings,payday,learningMinutes,learningTime}){
+ const amount=Number(savings),day=Number(payday),minutes=Number(learningMinutes);
+ if(!start||!end||dayDiff(start,end)<27||dayDiff(start,end)>729||!Number.isFinite(amount)||amount<0||amount>1e12||!Number.isInteger(day)||day<1||day>31||!Number.isInteger(minutes)||minutes<1||minutes>240||!/^([01]\d|2[0-3]):[0-5]\d$/.test(learningTime))throw Error('Choose at least 28 calendar days, a valid payday, learning duration and non-negative savings amount.');
+ const common={start,end,weekdays:fullWeek,routine:routineId,category:'finance',mode:'habit',unit:'check-ins',daily:1,target:0};
+ const create=extra=>makeGoal({...common,...extra});
+ const saving=create({name:'Payday savings check-in',task:amount>0?'Record the amount actually transferred toward your chosen savings goal.':'Review available income and record an affordable savings plan.',cadence:'monthly-day',monthDay:day,mode:amount>0?'quantity':'habit',unit:amount>0?'ZAR':'check-ins',daily:amount||1,target:amount||0,notes:'Your selected amount, not a prescribed savings percentage. Do not mark transfers that did not happen.'});
+ if(amount>0)saving.target=amount*dates(saving).length;
+ const goals=[
+ saving,
+ create({name:'Morning learning',category:'knowledge',task:'Read or study a credible topic related to your skills, business or finances. Save one takeaway.',unit:'minutes',daily:minutes,preferredTime:learningTime}),
+ create({name:'Monthly financial review',task:'Record income, spending, savings, assets and outstanding debts in your financial snapshot.',cadence:'first-sunday'}),
+ create({name:'Financial resilience review',task:'Review preparedness for unexpected expenses, income interruption, insurance questions and relevant documents.',cadence:'first-sunday'}),
+ create({name:'Income opportunity practice',category:'work',task:'Spend time researching or building a realistic income opportunity. Record the action taken, not hypothetical income.',weekdays:[6]}),
+ create({name:'Financial goal review',task:'Review numerical targets and deadlines. Identify the next achievable step and record it.',weekdays:[0]})
+ ];
+ if(!goals.every(validateGoal))throw Error('The selected period must include each monthly and weekly event. Extend the end date if necessary.');
+ return goals;
+}
+export function snapshotMetrics(s){return s?{netWorth:s.assets-s.debts,savingsRate:s.income>0?s.saved/s.income*100:null,balance:s.income-s.expenses,reportedSources:s.incomeSources.reduce((sum,r)=>sum+r.actual,0)}:null}
+const protectionLabels={cashBuffer:'Emergency cash buffer',incomeProtection:'Income interruption preparedness',insuranceReview:'Insurance review',estatePlanning:'Estate / important documents'};
+const stat=(label,value)=>'<div class="card stat"><div><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div></div>';
+export function financeView(w,goalsView,goalRow){
+ const snapshots=[...(w.finance?.snapshots||[])].sort((a,b)=>b.month.localeCompare(a.month)),latest=snapshots[0],m=snapshotMetrics(latest),routine=w.goals.filter(g=>g.routine===routineId),other=w.goals.filter(g=>g.category==='finance'&&g.routine!==routineId);
+ const header='<div class="hero"><div><div class="eyebrow">Financial development</div><h2>Build financial discipline.</h2><p>Schedule learning, savings reviews and measurable actions. Track what actually happened.</p><div class="actions">'+button('Add six-habit routine','finance-routine','','secondary')+button('Monthly snapshot','finance-snapshot','','secondary')+'</div></div></div>';
+ const metrics='<div class="grid">'+stat('Net worth',m?money(m.netWorth):'—')+stat('Monthly savings rate',m?.savingsRate!=null?m.savingsRate.toFixed(1)+'%':'—')+stat('Income less expenses',m?money(m.balance):'—')+'</div>';
+ const history=snapshots.length?'<div class="list">'+snapshots.map(s=>{const x=snapshotMetrics(s);return '<div class="goal-row"><div class="grow"><h3>'+esc(s.month)+'</h3><p>Net worth: '+esc(money(x.netWorth))+' · Saved: '+esc(money(s.saved))+'</p></div>'+button('View / edit','finance-snapshot','data-month="'+esc(s.month)+'"','secondary small')+'</div>'}).join('')+'</div>':'<div class="empty"><h3>No monthly snapshot yet</h3><p>Record actual figures in rand. The values remain private.</p></div>';
+ const protection=latest?'<div class="card"><h3>Latest preparedness review</h3>'+protectionKeys.map(k=>'<div class="line"><span>'+esc(protectionLabels[k])+'</span><span class="tag">'+esc(latest.protection[k])+'</span></div>').join('')+'</div>':'';
+ const sources=latest?.incomeSources.length?'<div class="card"><h3>Reported income sources · '+esc(latest.month)+'</h3>'+latest.incomeSources.map(r=>'<div class="line"><span>'+esc(r.name)+'</span><strong>'+esc(money(r.actual))+'</strong></div>').join('')+'</div>':'';
+ return header+metrics+'<div class="section"><div class="section-head"><h2>Six-habit programme</h2>'+button('Add routine','finance-routine')+'</div>'+(routine.length?'<div class="list">'+routine.map(g=>goalRow(g)).join('')+'</div>':'<div class="empty"><h3>Start a financial-development routine</h3><p>Choose your dates and affordable targets. Six separate calendar commitments will be created.</p></div>')+'</div><div class="section"><div class="section-head"><h2>Monthly financial history</h2>'+button('Record snapshot','finance-snapshot')+'</div>'+history+'</div><div class="two section">'+protection+sources+'</div><div class="section"><div class="section-head"><h2>Other financial goals</h2>'+button('New goal','new','data-category="finance"')+'</div>'+(other.length?'<div class="list">'+other.map(g=>goalRow(g)).join('')+'</div>':'<div class="empty">No additional financial goals.</div>')+'</div>';
+}
+export function routineForm(store,render){
+ modal('Add financial-development routine','<form><p class="muted">Six calendar commitments: payday savings, morning learning, monthly financial review, preparedness review, weekly income opportunity practice and weekly goal review. Missed dates are permanent.</p><div class="form-grid">'+field('Start date','start',today(),'date','required')+field('End date','end',addDays(today(),89),'date','required')+field('Chosen amount per payday (R)','savings',0,'number','min="0" step="0.01" required')+field('Payday / monthly review date (1–31)','payday',25,'number','min="1" max="31" required')+field('Daily learning minutes','learningMinutes',30,'number','min="1" max="240" required')+field('Complete learning by','learningTime','09:00','time','required')+'</div><p class="form-help">The monthly savings date falls on the last calendar day if the chosen day does not exist. Financial and preparedness reviews land on the first Sunday; opportunity work on Saturdays and goal reviews on Sundays. Savings can be zero: that creates a review-only habit.</p><button type="submit">Add six calendar goals</button></form>',async f=>{
+  const goals=buildRoutine(Object.fromEntries(f));const next=structuredClone(store.workspace);if(next.goals.length+goals.length>100)throw Error('Workspace goal limit reached.');
+  if(next.goals.some(g=>g.routine===routineId&&g.start<=goals[0].end&&g.end>=goals[0].start))throw Error('A financial-development routine already overlaps these dates.');
+  next.goals.push(...goals);await store.save(next);closeModal();render();toast('Six goals added to your calendar');
+ });
+}
+export function snapshotForm(store,render,month){
+ const w=store.workspace;const s=w.finance?.snapshots.find(x=>x.month===(month||today().slice(0,7)));
+ const protection=s?.protection||Object.fromEntries(protectionKeys.map(k=>[k,'Not reviewed']));
+ const sources=s?.incomeSources.map(r=>r.name+' | '+r.actual).join('\n')||'';
+ modal(s?'Edit monthly snapshot':'Record monthly snapshot','<form><div class="form-grid">'+field('Month','month',s?.month||today().slice(0,7),'month','required '+(s?'readonly':''))+field('Total assets (R)','assets',s?.assets??0,'number','min="0" max="1000000000000" step="0.01" required')+field('Total debts (R)','debts',s?.debts??0,'number','min="0" max="1000000000000" step="0.01" required')+field('Take-home income (R)','income',s?.income??0,'number','min="0" max="1000000000000" step="0.01" required')+field('Total expenses (R)','expenses',s?.expenses??0,'number','min="0" max="1000000000000" step="0.01" required')+field('Actual amount saved (R)','saved',s?.saved??0,'number','min="0" max="1000000000000" step="0.01" required')+protectionKeys.map(k=>select(protectionLabels[k],k,protectionStates,protection[k])).join('')+'</div>'+area('Income sources — one per line: name | actual monthly R amount','incomeSources',sources,'maxlength="4000"')+area('Private notes / next actions','notes',s?.notes||'','maxlength="4000"')+'<p class="form-help">Record actual figures, not hoped-for returns. Net worth and savings rate are calculations, not forecasts.</p><div class="actions"><button type="submit">Save monthly snapshot</button>'+(s?button('Delete snapshot','finance-delete','data-month="'+esc(s.month)+'"','danger small'):'')+'</div></form>',async f=>{
+ const v=Object.fromEntries(f),incomeSources=v.incomeSources.split('\n').filter(x=>x.trim()).map(line=>{const parts=line.split('|');if(parts.length!==2||!parts[0].trim()||!parts[1].trim()||!Number.isFinite(Number(parts[1]))||Number(parts[1])<0)throw Error('Income sources must use the format: name | amount');return {name:parts[0].trim(),actual:Number(parts[1])}});
+ const snapshot={month:v.month,assets:Number(v.assets),debts:Number(v.debts),income:Number(v.income),expenses:Number(v.expenses),saved:Number(v.saved),notes:v.notes,protection:Object.fromEntries(protectionKeys.map(k=>[k,v[k]])),incomeSources};
+ const next=structuredClone(w);next.finance??={snapshots:[]};const existing=next.finance.snapshots.find(x=>x.month===snapshot.month);if(existing&&!s)throw Error('This month already has a snapshot. Open it to edit.');next.finance.snapshots=next.finance.snapshots.filter(x=>x.month!==snapshot.month);next.finance.snapshots.push(snapshot);await store.save(next);closeModal();render();toast('Financial snapshot saved');
+ });
+}

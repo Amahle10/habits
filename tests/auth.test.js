@@ -1,0 +1,2 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {hashPassword,verifyPassword,passwordValid} from '../server/auth.js';
+test('passwords salted and verified without storing plain text',async()=>{const pass='long test password';const a=await hashPassword(pass),b=await hashPassword(pass);assert.notEqual(a,b);assert.ok(!a.includes(pass));assert.equal(await verifyPassword(pass,a),true);assert.equal(await verifyPassword('wrong',a),false);assert.equal(passwordValid('short'),false)});
