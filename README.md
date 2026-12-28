@@ -78,3 +78,4 @@ become-v2/
 ## Security and limits
 Scrypt password hashing, random session tokens stored as SHA-256 digests, HttpOnly/SameSite cookies, Secure on Vercel, login/register attempt throttling, per-user MongoDB workspace documents and revision checks. Origin checks protect state-changing routes; request size and schema validation apply. Public achievements are separate from private workspace data. No password reset, verified email, production abuse monitoring, remote backups, notification service, offline sync, live financial feeds, AI-generated plans, or native Android/iOS build. Workspace changes sync across signed-in devices when reloaded; conflicting saves are rejected. Responsive mobile web is the first release. Do not treat the application as a production-secure system before configuring and auditing the deployment.
 # habits
+# habits
